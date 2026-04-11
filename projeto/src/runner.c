@@ -1,0 +1,85 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include "funcoes_auxiliares.h"
+
+
+int main(int argc, char* argv[]) {
+    if (argc < 2) {
+        printf("Argumentos a menos! -> $ ./runner -e <user-id> <command> <arg1> <arg2> <...>\n");
+        return 1;
+    }
+
+    Msg m;
+    memset(&m, 0, sizeof(Msg));
+    m.pid_runner = getpid();
+
+    if (strcmp(argv[1], "-e") == 0 && argc >= 4) {
+        m.type = 1;
+        m.user_id = atoi(argv[2]);
+        for (int i = 3; i < argc; i++) {
+            strcat(m.command, argv[i]);
+            if (i < argc - 1) strcat(m.command, " ");
+        }
+    }
+    else if (strcmp(argv[1], "-c") == 0) {
+        m.type = 2;
+    }
+    else if (strcmp(argv[1], "-s") == 0) {
+        m.type = 3;
+    }
+    else {
+        printf("Modo de utilização errado! -> use -e (executar), -c (consultar) ou -s (matar controlador)\n");
+        return 1;
+    }
+
+    // criar pipe para o controlador responder
+    char pipe_name[64];
+    sprintf(pipe_name, "tmp/resposta_%d", m.pid_runner);
+    mkfifo(pipe_name, 0644);
+
+    // Enviar a mensagem para o controlador
+    int fd_servidor = open("tmp/SERVIDOR", O_WRONLY);
+    if (fd_servidor == -1) {
+        perror("O controlador não está a correr");
+        unlink(pipe_name);
+        return 1;
+    }
+    write(fd_servidor, &m, sizeof(Msg));
+    close(fd_servidor);
+
+
+
+    // Se for Shutdown (-s), o runner termina logo
+    if (m.type == 3) {
+        unlink(pipe_name);
+        return 0;
+    }
+
+    //  Abre o pipe para ler a resposta do controlador
+    int fd_res = open(pipe_name, O_RDONLY);
+
+    if (m.type == 1) { // Caso seja Execução
+        char ok;
+        read(fd_res, &ok, 1); // Bloqueia aqui até receber o '1' do controller
+        close(fd_res);
+        unlink(pipe_name);
+
+        printf("Executando: %s\n", m.command);
+
+        // --- Lógica de Execução ---
+    }
+
+    else if (m.type == 2) { // Caso seja Consulta (-c)
+        
+    }
+
+    unlink(pipe_name);
+    return 0;
+
+}
