@@ -72,7 +72,60 @@ int main(int argc, char* argv[]) {
 
         printf("Executando: %s\n", m.command);
 
+
         // --- Lógica de Execução ---
+
+        pid_t pid = fork();
+
+        if (pid < 0) {
+            perror("Erro ao criar filho");
+            exit(1);
+        } 
+
+        // Codigo filho
+        if (pid == 0) {
+            char *args[64];
+            int i = 0;
+
+            // Array para guardar os argumentos do execvp
+                char *token = strtok(m.command, " ");
+
+                while (token != NULL && i < 63) {
+                    args[i++] = token;
+                    token = strtok(NULL, " ");
+                }
+                args[i] = NULL; 
+
+            execvp(args[0], args);
+
+
+            // se chegar aqui e pq o execvp n deu
+            perror("Erro ao exectar o comando");
+            _exit(1); 
+        } 
+        
+        else {
+            // Codigo do Pai
+            int status;
+            wait(&status); 
+
+            printf("[runner] command %d finished\n", m.pid_runner);
+
+            // Notifica o controller
+            Msg m_termino = {0};
+            m_termino.type = 4;
+            m_termino.pid_runner = m.pid_runner;
+
+            int fd_serv = open("tmp/SERVIDOR", O_WRONLY);
+            if (fd_serv != -1) {
+            write(fd_serv, &m_termino, sizeof(Msg));
+            close(fd_serv);
+            } else {    
+            perror("Erro a notificar servidor");
+            }
+        }
+
+
     }
 
     else if (m.type == 2) { // Caso seja Consulta (-c)
