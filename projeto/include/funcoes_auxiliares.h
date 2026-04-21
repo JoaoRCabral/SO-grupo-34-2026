@@ -30,5 +30,9 @@ typedef struct lista{
 
 
 void enviar_ok_runner(pid_t pid_do_runner);
+void adicionar_lista(Lista **inicio, Msg m);
+void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list);
+void remover_da_lista(Lista **inicio, pid_t pid);
+Msg extrair_proximo(Lista **inicio, int policy);
 
 #endif

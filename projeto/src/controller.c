@@ -40,19 +40,19 @@ int main(int argc, char* argv[]) {
         if (m.type == 1 && !shutdown) { 
             if (active_commands < max_parallel) {
                 // Adiciona à lista de execução e avisa o runner
-                // adicionar_lista(&executing_list, m);
+                adicionar_lista(&executing_list, m);
                 enviar_ok_runner(m.pid_runner);
                 active_commands++;
             } else {
-                // Está cheio: vai para a fila de espera
-                // adicionar_lista(&scheduled_list, m);
+                // Esta cheio, vai para a fila de espera
+                adicionar_lista(&scheduled_list, m);
             }
         }
         
         // 2. Consulta de Estado (-c) 
         else if (m.type == 2) { 
             // Envia para o runner o conteúdo de executing_list e scheduled_list
-            // listar_estado(m.pid_runner, executing_list, scheduled_list);
+            listar_estado(m.pid_runner, executing_list, scheduled_list);
         }
         
         // 3. Shutdown (-s)
@@ -64,14 +64,14 @@ int main(int argc, char* argv[]) {
         // 4. Notificação de Comando executado
         else if (m.type == 4) {
             // Um processo terminou: remover da lista de execução
-            // remover_da_lista(&executing_list, m.pid_runner);
+            remover_da_lista(&executing_list, m.pid_runner);
             active_commands--;
             
             // Se houver alguém em espera e não for shutdown, promove o próximo
             if (!shutdown && scheduled_list != NULL) {
-                // Msg proxima = extrair_proximo(&scheduled_list, sched_policy);
-                // adicionar_lista(&executing_list, proxima);
-                // enviar_ok_runner(proxima.pid_runner);
+                Msg proxima = extrair_proximo(&scheduled_list, sched_policy);
+                adicionar_lista(&executing_list, proxima);
+                enviar_ok_runner(proxima.pid_runner);
                 active_commands++;
             }
         }

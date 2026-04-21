@@ -112,16 +112,16 @@ int main(int argc, char* argv[]) {
             printf("[runner] command %d finished\n", m.pid_runner);
 
             // Notifica o controller
-            Msg m_termino = {0};
-            m_termino.type = 4;
-            m_termino.pid_runner = m.pid_runner;
+            Msg m_terminou = {0};
+            m_terminou.type = 4;
+            m_terminou.pid_runner = m.pid_runner;
 
             int fd_serv = open("tmp/SERVIDOR", O_WRONLY);
             if (fd_serv != -1) {
-            write(fd_serv, &m_termino, sizeof(Msg));
-            close(fd_serv);
+                write(fd_serv, &m_terminou, sizeof(Msg));
+                close(fd_serv);
             } else {    
-            perror("Erro a notificar servidor");
+                perror("Erro a notificar servidor");
             }
         }
 
@@ -129,7 +129,17 @@ int main(int argc, char* argv[]) {
     }
 
     else if (m.type == 2) { // Caso seja Consulta (-c)
+        char buffer[4096]; 
+        ssize_t bytes_read = read(fd_res, buffer, sizeof(buffer) - 1);
         
+        if (bytes_read > 0) {
+            buffer[bytes_read] = '\0'; 
+            printf("---------\n%s", buffer);
+        } else {
+            printf("Nenhum comando em execução ou em espera.\n");
+        }
+        
+        close(fd_res);
     }
 
     unlink(pipe_name);
