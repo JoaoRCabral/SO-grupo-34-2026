@@ -1,1 +1,7 @@
-
+bin/controller
+bin/runner
+obj/*.o
+tmp/*
+log.txt
+.vscode/
+.DS_Store

@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -7,21 +8,22 @@
 
 Lista *executing_list = NULL;
 Lista *scheduled_list = NULL;
+Lista *shutdown_list = NULL; // para as pessoas que pedirem shutdown
 
 
 int main(int argc, char* argv[]) {
 
     if (argc < 3) {
-        printf("Argumentos a menos! -> $ ./controller <parallel-commands> <sched-policy>\nPolíticas aceites:\nfifo -> first in first out\nlifo -> last in first out\nprio -> prioridade de id ( menor id tem maior prioridade)\n");
+        print_chamada_sistema(STDERR_FILENO,"Argumentos a menos! -> $ ./controller <comandos-em-paralelo> <política-de-escalonamento>\nPolíticas aceites:\nfifo -> first in first out\nlifo -> last in first out\nprio -> prioridade de id ( menor id tem maior prioridade)\n");
         return 1;
     }
 
-    int sched_policy;
-    if (strcmp(argv[2], STRING_FIFO) == 0) sched_policy = POLICY_FIFO;
-    else if (strcmp(argv[2], STRING_LIFO) == 0) sched_policy = POLICY_LIFO;
-    else if (strcmp(argv[2], STRING_PRIO) == 0) sched_policy = POLICY_PRIO;
+    int policy;
+    if (strcmp(argv[2], STRING_FIFO) == 0) policy = POLICY_FIFO;
+    else if (strcmp(argv[2], STRING_LIFO) == 0) policy = POLICY_LIFO;
+    else if (strcmp(argv[2], STRING_PRIO) == 0) policy = POLICY_PRIO;
     else {
-        printf("Política inválida! Use: fifo, lifo ou prio\n");
+        print_chamada_sistema(STDERR_FILENO,"Política inválida! Use: fifo, lifo ou prio\n");
         return 1;
     }
 
@@ -29,62 +31,76 @@ int main(int argc, char* argv[]) {
     int active_commands = 0;
     int shutdown = 0;
     
-    // Criar e abrir para leitura o 
+    // Criar e abrir para leitura o pipe do servidor
     mkfifo("tmp/SERVIDOR", 0644);
     int fd_fifo = open("tmp/SERVIDOR", O_RDWR);
+    notificacao_inicial_controller(max_parallel,policy);
 
     Msg m;
     while (read(fd_fifo, &m, sizeof(Msg)) > 0 || active_commands > 0) {
         
         // 1. Pedido de Execução (-e)
-        if (m.type == 1 && !shutdown) { 
-            if (active_commands < max_parallel) {
-                // Adiciona à lista de execução e avisa o runner
-                adicionar_lista(&executing_list, m);
-                enviar_ok_runner(m.pid_runner);
-                active_commands++;
-            } else {
-                // Esta cheio, vai para a fila de espera
-                adicionar_lista(&scheduled_list, m);
+        if (m.type == 1) { 
+            if (!shutdown) {
+                gettimeofday(&m.tempo_submissao, NULL);
+                if (active_commands < max_parallel) {
+                    adicionar_lista(&executing_list, m,policy);
+                    notificacao_execucao(m);
+                    enviar_ok_runner(m.pid_runner);
+                    active_commands++;
+                } else {
+                    adicionar_lista(&scheduled_list, m,policy);
+                    notificacao_espera(m);
+                }
+            }
+            else{
+                enviar_nao_runner(m.pid_runner);
+                notificacao_recusado(m.pid_runner);
             }
         }
         
         // 2. Consulta de Estado (-c) 
-        else if (m.type == 2) { 
-            // Envia para o runner o conteúdo de executing_list e scheduled_list
-            listar_estado(m.pid_runner, executing_list, scheduled_list);
-        }
+        else if (m.type == 2) listar_estado(m.pid_runner, executing_list, scheduled_list);
         
         // 3. Shutdown (-s)
         else if (m.type == 3) {
             shutdown = 1;
-            printf("Shutdown solicitado. A aguardar fim dos processos ativos...\n");
+            adicionar_lista(&shutdown_list, m, POLICY_FIFO);
+            notificacao_shutdown(m.pid_runner);
         }
         
         // 4. Notificação de Comando executado
         else if (m.type == 4) {
-            // Um processo terminou: remover da lista de execução
-            remover_da_lista(&executing_list, m.pid_runner);
+            struct timeval tempo_fim;
+            gettimeofday(&tempo_fim, NULL);
+            Msg original = remover_da_lista(&executing_list, m.pid_runner);
+            escrever_log(&tempo_fim, original);
+            notificao_terminou(original);
             active_commands--;
-            
-            // Se houver alguém em espera e não for shutdown, promove o próximo
-            if (!shutdown && scheduled_list != NULL) {
-                Msg proxima = extrair_proximo(&scheduled_list, sched_policy);
-                adicionar_lista(&executing_list, proxima);
+
+            if (scheduled_list != NULL) {
+                Msg proxima = extrair_proximo(&scheduled_list);
+                adicionar_lista(&executing_list, proxima,policy);
                 enviar_ok_runner(proxima.pid_runner);
+                notificacao_promocao(proxima);
                 active_commands++;
             }
         }
 
-        // Condição de saída: recebemos ordem de fechar e já ninguém está a correr
-        if (shutdown && active_commands == 0) {
+        if (shutdown && active_commands == 0 && scheduled_list == NULL) {
             break;
         }
     }
 
-    // Limpeza final de memória (dar free nas listas se ainda houver algo)
+    // avisa os runners que estao a espera bloqueados por terem dado open para leitura no pipe
+    while (shutdown_list != NULL) {
+        Msg runner_s = extrair_proximo(&shutdown_list);
+        enviar_nao_runner(runner_s.pid_runner); //desbloquei a o runner que estava a espera no read
+    }
+
+
     close(fd_fifo);
     unlink("tmp/SERVIDOR");
-    printf("Controller encerrado com sucesso.\n");
+    print_chamada_sistema(STDOUT_FILENO, "[.] SHUTDOWN --- Controller encerrado com sucesso.\n\n");
     return 0;
 }

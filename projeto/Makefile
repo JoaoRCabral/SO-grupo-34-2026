@@ -5,8 +5,10 @@ LDFLAGS =
 all: folders controller runner
 
 controller: bin/controller
+	@ln -sf bin/controller controller
 
 runner: bin/runner
+	@ln -sf bin/runner runner
 
 folders:
 	@mkdir -p src include obj bin tmp
@@ -21,4 +23,4 @@ obj/%.o: src/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f obj/* tmp/* bin/*
+	rm -rf obj bin tmp log.txt controller runner

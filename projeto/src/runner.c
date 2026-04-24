@@ -11,7 +11,7 @@
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        printf("Argumentos a menos! -> $ ./runner -e <user-id> <command> <arg1> <arg2> <...>\n");
+        print_chamada_sistema(STDERR_FILENO,"[!] Argumentos a menos! -> $ ./runner -e <id-utilizador> <comando> <arg1> <arg2> <...>\n");
         return 1;
     }
 
@@ -34,7 +34,7 @@ int main(int argc, char* argv[]) {
         m.type = 3;
     }
     else {
-        printf("Modo de utilização errado! -> use -e (executar), -c (consultar) ou -s (matar controlador)\n");
+        print_chamada_sistema(STDERR_FILENO,"[!] Modo de utilização errado! -> use -e (executar), -c (consultar) ou -s (shutdown no controlador)\n");
         return 1;
     }
 
@@ -46,7 +46,7 @@ int main(int argc, char* argv[]) {
     // Enviar a mensagem para o controlador
     int fd_servidor = open("tmp/SERVIDOR", O_WRONLY);
     if (fd_servidor == -1) {
-        perror("O controlador não está a correr");
+        print_chamada_sistema(STDERR_FILENO,"O controlador não está a correr\n");
         unlink(pipe_name);
         return 1;
     }
@@ -57,7 +57,12 @@ int main(int argc, char* argv[]) {
 
     // Se for Shutdown (-s), o runner termina logo
     if (m.type == 3) {
+        print_chamada_sistema(STDOUT_FILENO,"[runner] enviada notificação de shutdown\n");
+        print_chamada_sistema(STDOUT_FILENO,"[runner] à espera do controlador dar shutdown...\n");
+        int fd_res = open(pipe_name, O_RDONLY); // bloqueia aqui até o controller dar shutdown mesmo
+        close(fd_res);
         unlink(pipe_name);
+        print_chamada_sistema(STDOUT_FILENO,"[runner] o shutdown foi concluído.\n");
         return 0;
     }
 
@@ -65,12 +70,21 @@ int main(int argc, char* argv[]) {
     int fd_res = open(pipe_name, O_RDONLY);
 
     if (m.type == 1) { // Caso seja Execução
+        char buf[128];
+        sprintf(buf, "[runner] comando %d submetido\n", m.pid_runner);
+        print_chamada_sistema(STDOUT_FILENO, buf);
         char ok;
-        read(fd_res, &ok, 1); // Bloqueia aqui até receber o '1' do controller
+        read(fd_res, &ok, 1); // Bloqueia aqui até receber o '1' ou '0' do controller
         close(fd_res);
         unlink(pipe_name);
 
-        printf("Executando: %s\n", m.command);
+        if (ok == '0') {
+            sprintf(buf, "[runner] comando %d recusado: controlador vai dar shutdown.\n", m.pid_runner);
+            print_chamada_sistema(STDOUT_FILENO, buf);
+            return 1;
+        }
+        sprintf(buf, "[runner] a executar comando %d...\n", m.pid_runner);
+        print_chamada_sistema(STDOUT_FILENO, buf);
 
 
         // --- Lógica de Execução ---
@@ -78,7 +92,7 @@ int main(int argc, char* argv[]) {
         pid_t pid = fork();
 
         if (pid < 0) {
-            perror("Erro ao criar filho");
+            print_chamada_sistema(STDERR_FILENO,"[!] Erro ao criar filho\n");
             exit(1);
         } 
 
@@ -100,7 +114,7 @@ int main(int argc, char* argv[]) {
 
 
             // se chegar aqui e pq o execvp n deu
-            perror("Erro ao exectar o comando");
+            print_chamada_sistema(STDERR_FILENO,"[!] Erro ao exectar o comando \n");
             _exit(1); 
         } 
         
@@ -109,7 +123,8 @@ int main(int argc, char* argv[]) {
             int status;
             wait(&status); 
 
-            printf("[runner] command %d finished\n", m.pid_runner);
+            sprintf(buf, "[runner] comando %d concluído\n", m.pid_runner);
+            print_chamada_sistema(STDOUT_FILENO, buf);
 
             // Notifica o controller
             Msg m_terminou = {0};
@@ -121,7 +136,7 @@ int main(int argc, char* argv[]) {
                 write(fd_serv, &m_terminou, sizeof(Msg));
                 close(fd_serv);
             } else {    
-                perror("Erro a notificar servidor");
+                print_chamada_sistema(STDERR_FILENO,"[!] Erro a notificar servidor.\n");
             }
         }
 
@@ -134,9 +149,9 @@ int main(int argc, char* argv[]) {
         
         if (bytes_read > 0) {
             buffer[bytes_read] = '\0'; 
-            printf("---------\n%s", buffer);
+            print_chamada_sistema(STDOUT_FILENO,buffer);
         } else {
-            printf("Nenhum comando em execução ou em espera.\n");
+            print_chamada_sistema(STDERR_FILENO,"[!] Nenhum comando em execução ou em espera.\n");
         }
         
         close(fd_res);
