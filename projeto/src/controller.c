@@ -23,7 +23,7 @@ int main(int argc, char* argv[]) {
     else if (strcmp(argv[2], STRING_LIFO) == 0) policy = POLICY_LIFO;
     else if (strcmp(argv[2], STRING_PRIO) == 0) policy = POLICY_PRIO;
     else {
-        print_chamada_sistema(STDERR_FILENO,"Política inválida! Use: fifo, lifo ou prio\n");
+        print_chamada_sistema(STDERR_FILENO,"Política inválida! Use: FIFO, LIFO ou PRIO\n");
         return 1;
     }
 

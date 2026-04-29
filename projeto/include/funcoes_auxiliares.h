@@ -50,4 +50,8 @@ void notificacao_promocao(Msg m);
 void notificacao_inicial_controller(int max_parallel, int policy);
 
 
+void executar(char *comando);
+void executar_aux(char *comando);
+
+
 #endif

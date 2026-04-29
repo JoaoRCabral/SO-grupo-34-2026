@@ -98,20 +98,7 @@ int main(int argc, char* argv[]) {
 
         // Codigo filho
         if (pid == 0) {
-            char *args[64];
-            int i = 0;
-
-            // Array para guardar os argumentos do execvp
-                char *token = strtok(m.command, " ");
-
-                while (token != NULL && i < 63) {
-                    args[i++] = token;
-                    token = strtok(NULL, " ");
-                }
-                args[i] = NULL; 
-
-            execvp(args[0], args);
-
+            executar(m.command);
 
             // se chegar aqui e pq o execvp n deu
             print_chamada_sistema(STDERR_FILENO,"[!] Erro ao exectar o comando \n");

@@ -220,3 +220,88 @@ void notificacao_inicial_controller(int max_parallel, int policy){
     print_chamada_sistema(STDOUT_FILENO, " │ Pipe:       tmp/SERVIDOR (A aguardar...)     │\n");
     print_chamada_sistema(STDOUT_FILENO, " └──────────────────────────────────────────────┘\n\n");
 }
+
+
+// --------------------------------------------------------------------------------------------------------------------------------
+
+void executar(char *comando) {
+    // ve se tem o operador dos pipes, da direita para a esquerda para a recussividade no caso de ter varios pipes
+    char *ponto_pipe = strrchr(comando, '|');
+
+    if (ponto_pipe != NULL) {
+        *ponto_pipe = '\0';
+        char *cmd_esq = comando;
+        char *cmd_dir = ponto_pipe + 1;
+
+        int p[2];
+        pipe(p);// cria o canal
+
+        if (fork() == 0) { 
+            close(p[0]); // fecha a parte da leitura
+            dup2(p[1], STDOUT_FILENO); // substituiu a escrita no ecrã pela escrita no pipe
+            close(p[1]); // fechamos a parte original de escrita do pipe pois o dup2 faz uma cópia
+            executar(cmd_esq);
+            _exit(1);
+        }
+
+        close(p[1]); 
+        dup2(p[0], STDIN_FILENO); // substituiu a leitura do teclado pela do pipe
+        close(p[0]);
+        executar_aux(cmd_dir);
+        _exit(1);
+    } else {
+        // CASO SEM PIPE
+        executar_aux(comando);
+    }
+}
+
+
+
+void executar_aux(char *comando) {
+    char *args[64];
+    int i = 0;
+    char *token = strtok(comando, " ");
+
+    while (token != NULL && i < 63) {
+        args[i++] = token;
+        token = strtok(NULL, " ");
+    }
+    args[i] = NULL;
+
+    // ver se existe os operadores >, <, 2>
+    int j = 0;
+    while (args[j] != NULL) {
+        int encontrado = 0;
+        int fd = -1;
+
+        if (strcmp(args[j], ">") == 0) {
+            fd = open(args[j+1], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            dup2(fd, STDOUT_FILENO);
+            encontrado = 1;
+        } 
+        else if (strcmp(args[j], "2>") == 0) {
+            fd = open(args[j+1], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            dup2(fd, STDERR_FILENO);
+            encontrado = 1;
+        } 
+        else if (strcmp(args[j], "<") == 0) {
+            fd = open(args[j+1], O_RDONLY);
+            dup2(fd, STDIN_FILENO);
+            encontrado = 1;
+        }
+        if (encontrado == 1) {
+            if (fd != -1) close(fd);
+
+            // meter tudo o que esta a frente do nome do ficheiro para tras para contar no comando a executar
+            int k;
+            for (k = j; args[k+2] != NULL; k++) {
+                args[k] = args[k+2];
+            }
+            args[k] = NULL; 
+        }
+        else j++;
+    }
+
+    execvp(args[0], args);
+    _exit(1);
+}
