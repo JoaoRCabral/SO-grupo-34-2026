@@ -5,6 +5,8 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include "funcoes_auxiliares.h"
+#include <signal.h>
+
 
 Lista *executing_list = NULL;
 Lista *scheduled_list = NULL;
@@ -14,7 +16,7 @@ Lista *shutdown_list = NULL; // para as pessoas que pedirem shutdown
 int main(int argc, char* argv[]) {
 
     if (argc < 3) {
-        print_chamada_sistema(STDERR_FILENO,"Argumentos a menos! -> $ ./controller <comandos-em-paralelo> <política-de-escalonamento>\nPolíticas aceites:\nfifo -> first in first out\nlifo -> last in first out\nprio -> prioridade de id ( menor id tem maior prioridade)\n");
+        print_chamada_sistema(STDERR_FILENO,"Argumentos a menos! -> $ ./controller <comandos-em-paralelo> <política-de-escalonamento>\nPolíticas aceites:\nFIFO -> first in first out\nLIFO -> last in first out\nPRIO -> prioridade de id ( menor id tem maior prioridade)\n");
         return 1;
     }
 
@@ -22,8 +24,9 @@ int main(int argc, char* argv[]) {
     if (strcmp(argv[2], STRING_FIFO) == 0) policy = POLICY_FIFO;
     else if (strcmp(argv[2], STRING_LIFO) == 0) policy = POLICY_LIFO;
     else if (strcmp(argv[2], STRING_PRIO) == 0) policy = POLICY_PRIO;
+    // else if (strcmp(argv[2], STRING_RNDR) == 0) policy = POLICY_RNDR;
     else {
-        print_chamada_sistema(STDERR_FILENO,"Política inválida! Use: FIFO, LIFO ou PRIO\n");
+        print_chamada_sistema(STDERR_FILENO,"Política inválida! Use: FIFO, LIFO, PRIO\n");
         return 1;
     }
 
@@ -31,7 +34,7 @@ int main(int argc, char* argv[]) {
     int active_commands = 0;
     int shutdown = 0;
     
-    // Criar e abrir para leitura o pipe do servidor
+     // Criar e abrir para leitura o pipe do servidor
     mkfifo("tmp/SERVIDOR", 0644);
     int fd_fifo = open("tmp/SERVIDOR", O_RDWR);
     notificacao_inicial_controller(max_parallel,policy);
@@ -44,6 +47,7 @@ int main(int argc, char* argv[]) {
             if (!shutdown) {
                 gettimeofday(&m.tempo_submissao, NULL);
                 if (active_commands < max_parallel) {
+                    gettimeofday(&m.tempo_inicio, NULL);
                     adicionar_lista(&executing_list, m,policy);
                     notificacao_execucao(m);
                     enviar_ok_runner(m.pid_runner);
@@ -74,12 +78,14 @@ int main(int argc, char* argv[]) {
             struct timeval tempo_fim;
             gettimeofday(&tempo_fim, NULL);
             Msg original = remover_da_lista(&executing_list, m.pid_runner);
+            atualizar_estatisticas(original, tempo_fim);
             escrever_log(&tempo_fim, original);
             notificao_terminou(original);
             active_commands--;
 
             if (scheduled_list != NULL) {
                 Msg proxima = extrair_proximo(&scheduled_list);
+                gettimeofday(&proxima.tempo_inicio, NULL);
                 adicionar_lista(&executing_list, proxima,policy);
                 enviar_ok_runner(proxima.pid_runner);
                 notificacao_promocao(proxima);
@@ -101,6 +107,7 @@ int main(int argc, char* argv[]) {
 
     close(fd_fifo);
     unlink("tmp/SERVIDOR");
+    relatorio_final();
     print_chamada_sistema(STDOUT_FILENO, "[.] SHUTDOWN --- Controller encerrado com sucesso.\n\n");
     return 0;
 }

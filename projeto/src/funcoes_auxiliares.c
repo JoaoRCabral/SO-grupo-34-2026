@@ -5,6 +5,11 @@
 #include <string.h> 
 #include "funcoes_auxiliares.h"
 
+//Variaveis para estatisticas finais no controlador
+double total_tat = 0;
+double total_response_time = 0;
+int total_completed_tasks = 0;
+
 // Funcao que diz ao runner que pode executar o commando
 void enviar_ok_runner(pid_t pid_do_runner) {
     char pipe_name[64];
@@ -52,7 +57,7 @@ void adicionar_lista(Lista **inicio, Msg m, int policy) {
 
     Lista *atual = *inicio;
     
-    if (policy == POLICY_FIFO) {
+    if (policy == POLICY_FIFO || policy == POLICY_RNDR) {
         while (atual->proximo != NULL) atual = atual->proximo;
         atual->proximo = novo;
     } 
@@ -201,6 +206,13 @@ void notificacao_promocao(Msg m){
     print_chamada_sistema(STDOUT_FILENO, buf);
 }
 
+void notificacao_retoma(Msg m) {
+    char buf[256];
+    sprintf(buf, "[>] RETOMA --- comando %d do utilizador %d retomou execução (Round Robin).\n", m.pid_runner, m.user_id);
+    print_chamada_sistema(STDOUT_FILENO, buf);
+}
+
+
 void notificacao_inicial_controller(int max_parallel, int policy){
     print_chamada_sistema(STDOUT_FILENO, "\n ┌──────────────────────────────────────────────┐\n");
     print_chamada_sistema(STDOUT_FILENO, " │ [SISTEMA] Controlador iniciado com sucesso!  │\n");
@@ -213,7 +225,8 @@ void notificacao_inicial_controller(int max_parallel, int policy){
     char *policy_name;
     if(policy == POLICY_FIFO) policy_name = STRING_FIFO;
     else if (policy == POLICY_LIFO) policy_name = STRING_LIFO;
-    else policy_name = STRING_PRIO;
+    else if (policy == POLICY_PRIO) policy_name = STRING_PRIO;
+    else policy_name = STRING_RNDR;
     sprintf(info, " │ Política:   %-32s │\n", policy_name);
     print_chamada_sistema(STDOUT_FILENO, info);
 
@@ -304,4 +317,45 @@ void executar_aux(char *comando) {
 
     execvp(args[0], args);
     _exit(1);
+}
+
+
+// ----------------------------------------------------------------------------------------
+
+
+
+double time_diff(struct timeval start, struct timeval end) {
+    return (double)(end.tv_sec - start.tv_sec) + (double)(end.tv_usec - start.tv_usec) / 1000000.0;
+}
+
+void atualizar_estatisticas(Msg m, struct timeval tempo_fim) {
+    double tat = time_diff(m.tempo_submissao, tempo_fim); // turn around time
+    double resp = time_diff(m.tempo_submissao, m.tempo_inicio); // average response time
+    
+    total_tat += tat;
+    total_response_time += resp;
+    total_completed_tasks++;
+}
+
+void relatorio_final() {
+    printf("\n ┌──────────────────────────────────────────────┐\n");
+    printf(" │        ESTATÍSTICAS DE DESEMPENHO            │\n");
+    printf(" ├──────────────────────────────────────────────┤\n");
+    
+    if (total_completed_tasks > 0) {
+        char linha[100];
+        
+        sprintf(linha, " Tarefas Concluídas: %d", total_completed_tasks);
+        printf(" │ %-44s  │\n", linha);
+        
+        sprintf(linha, " Avg Turnaround Time: %.3f s", total_tat / total_completed_tasks);
+        printf(" │ %-44s │\n", linha);
+        
+        sprintf(linha, " Avg Response Time:   %.3f s", total_response_time / total_completed_tasks);
+        printf(" │ %-44s │\n", linha);
+    } else {
+        printf(" │ %-44s │\n", " Nenhuma tarefa foi concluída.");
+    }
+    
+    printf(" └──────────────────────────────────────────────┘\n\n");
 }
