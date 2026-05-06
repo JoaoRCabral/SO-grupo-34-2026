@@ -16,7 +16,7 @@ Lista *shutdown_list = NULL; // para as pessoas que pedirem shutdown
 int main(int argc, char* argv[]) {
 
     if (argc < 3) {
-        print_chamada_sistema(STDERR_FILENO,"Argumentos a menos! -> $ ./controller <comandos-em-paralelo> <política-de-escalonamento>\nPolíticas aceites:\nFIFO -> first in first out\nLIFO -> last in first out\nPRIO -> prioridade de id ( menor id tem maior prioridade)\n");
+        print_chamada_sistema(STDERR_FILENO,"Argumentos a menos! -> $ ./controller <comandos-em-paralelo> <política-de-escalonamento>\nPolíticas aceites:\nFIFO -> first in first out\nLIFO -> last in first out\nPRIO -> prioridade de id ( menor id tem maior prioridade)\nRAND -> random\nRNDR -> Round Robin ");
         return 1;
     }
 
@@ -24,9 +24,10 @@ int main(int argc, char* argv[]) {
     if (strcmp(argv[2], STRING_FIFO) == 0) policy = POLICY_FIFO;
     else if (strcmp(argv[2], STRING_LIFO) == 0) policy = POLICY_LIFO;
     else if (strcmp(argv[2], STRING_PRIO) == 0) policy = POLICY_PRIO;
-    // else if (strcmp(argv[2], STRING_RNDR) == 0) policy = POLICY_RNDR;
+    else if (strcmp(argv[2], STRING_RAND) == 0) policy = POLICY_RAND;
+    else if (strcmp(argv[2], STRING_RNDR) == 0) policy = POLICY_RNDR;
     else {
-        print_chamada_sistema(STDERR_FILENO,"Política inválida! Use: FIFO, LIFO, PRIO\n");
+        print_chamada_sistema(STDERR_FILENO,"Política inválida! Use: FIFO, LIFO, PRIO, RAND ou RNDR\n");
         return 1;
     }
 
@@ -48,12 +49,14 @@ int main(int argc, char* argv[]) {
                 gettimeofday(&m.tempo_submissao, NULL);
                 if (active_commands < max_parallel) {
                     gettimeofday(&m.tempo_inicio, NULL);
-                    adicionar_lista(&executing_list, m,policy);
+                    adicionar_lista(&executing_list, m,POLICY_FIFO,NULL,0);
                     notificacao_execucao(m);
                     enviar_ok_runner(m.pid_runner);
                     active_commands++;
                 } else {
-                    adicionar_lista(&scheduled_list, m,policy);
+                    int *execucao = criar_lista_users_executando(active_commands,&executing_list,policy);
+                    adicionar_lista(&scheduled_list, m,policy,execucao,active_commands);
+                    if (execucao != NULL) free(execucao);
                     notificacao_espera(m);
                 }
             }
@@ -69,7 +72,7 @@ int main(int argc, char* argv[]) {
         // 3. Shutdown (-s)
         else if (m.type == 3) {
             shutdown = 1;
-            adicionar_lista(&shutdown_list, m, POLICY_FIFO);
+            adicionar_lista(&shutdown_list, m, POLICY_FIFO,NULL,0);
             notificacao_shutdown(m.pid_runner);
         }
         
@@ -84,9 +87,9 @@ int main(int argc, char* argv[]) {
             active_commands--;
 
             if (scheduled_list != NULL) {
-                Msg proxima = extrair_proximo(&scheduled_list);
+                Msg proxima = extrair_proximo(&scheduled_list,policy);
                 gettimeofday(&proxima.tempo_inicio, NULL);
-                adicionar_lista(&executing_list, proxima,policy);
+                adicionar_lista(&executing_list, proxima,POLICY_FIFO,NULL,0);
                 enviar_ok_runner(proxima.pid_runner);
                 notificacao_promocao(proxima);
                 active_commands++;
@@ -100,7 +103,7 @@ int main(int argc, char* argv[]) {
 
     // avisa os runners que estao a espera bloqueados por terem dado open para leitura no pipe
     while (shutdown_list != NULL) {
-        Msg runner_s = extrair_proximo(&shutdown_list);
+        Msg runner_s = extrair_proximo(&shutdown_list,policy);
         enviar_nao_runner(runner_s.pid_runner); //desbloquei a o runner que estava a espera no read
     }
 

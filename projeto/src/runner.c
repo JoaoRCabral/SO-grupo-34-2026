@@ -106,17 +106,6 @@ int main(int argc, char* argv[]) {
         } 
         
         else {
-            // Msg m_filho;
-            // memset(&m_filho, 0, sizeof(Msg));
-            // m_filho.type = 5;
-            // m_filho.pid_runner = m.pid_runner;
-            // m_filho.pid_filho  = pid;
-            
-            // int fd_serv = open("tmp/SERVIDOR", O_WRONLY);
-            // if (fd_serv != -1) {
-            //     write(fd_serv, &m_filho, sizeof(Msg));
-            //     close(fd_serv);
-            // }
 
             // Codigo do Pai
             int status;

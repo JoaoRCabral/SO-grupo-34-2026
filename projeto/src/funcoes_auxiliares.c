@@ -5,7 +5,7 @@
 #include <string.h> 
 #include "funcoes_auxiliares.h"
 
-//Variaveis para estatisticas finais no controlador
+
 double total_tat = 0;
 double total_response_time = 0;
 int total_completed_tasks = 0;
@@ -41,7 +41,29 @@ void enviar_nao_runner(pid_t pid_do_runner) {
     close(fd_res);
 }
 
-void adicionar_lista(Lista **inicio, Msg m, int policy) {
+int *criar_lista_users_executando(int active_commands,Lista **executing_list,int policy) {
+
+    if (executing_list == NULL || *executing_list == NULL || active_commands <= 0) {
+        return NULL;
+    }
+
+    int *execucao = malloc(sizeof(int) * active_commands);
+    if (execucao == NULL) {
+        return NULL;
+    }
+
+    Lista *aux = *executing_list;
+    int i = 0;
+
+    while (aux != NULL && i < active_commands) {
+        execucao[i++] = aux->mensagem.user_id;
+        aux = aux->proximo;
+    }
+
+    return execucao;
+}
+
+void adicionar_lista(Lista **inicio, Msg m, int policy,int *execucao, int n_exec) {
     Lista *novo = malloc(sizeof(Lista));
     if (novo == NULL) return;
     novo->mensagem = m;
@@ -56,8 +78,53 @@ void adicionar_lista(Lista **inicio, Msg m, int policy) {
     }
 
     Lista *atual = *inicio;
+
+    if (policy == POLICY_RNDR) {
+
+        Lista *anterior = NULL;
+
+        // verifica se o user está a executar
+        int esta_executando = 0;
+        for (int i = 0; i < n_exec; i++) {
+            if (execucao[i] == m.user_id) {
+                esta_executando = 1;
+                break;
+            }
+        }
+
+        while (atual != NULL) {
+            int atual_executando = 0;
+            for (int i = 0; i < n_exec; i++) {
+                if(atual->mensagem.user_id == m.user_id) esta_executando = 1; //encontrou um do mesmo id na final, logo perdeu a prioridade que poderia ter
+                if (execucao[i] == atual->mensagem.user_id) {
+                    atual_executando = 1;
+                    break;
+                }
+            }
+            // novo não executa passa à frente dos que executam
+            if (!esta_executando && atual_executando) break;
+
+            // novo executa fica atrás de não executa
+            if (esta_executando && !atual_executando) {
+                anterior = atual;
+                atual = atual->proximo;
+                continue;
+            }
+            anterior = atual;
+            atual = atual->proximo;
+        }
+
+        if (anterior == NULL) {
+            novo->proximo = *inicio;
+            *inicio = novo;
+        } else {
+            novo->proximo = atual;
+            anterior->proximo = novo;
+        }
+        return;
+    }
     
-    if (policy == POLICY_FIFO || policy == POLICY_RNDR) {
+    if (policy == POLICY_FIFO || policy == POLICY_RAND) {
         while (atual->proximo != NULL) atual = atual->proximo;
         atual->proximo = novo;
     } 
@@ -135,8 +202,29 @@ Msg remover_da_lista(Lista **inicio, pid_t pid) {
     return msg_encontrada;
 }
 
-Msg extrair_proximo(Lista **inicio) {
+Msg extrair_proximo(Lista **inicio, int policy) {
+    if(policy == POLICY_RAND && (*inicio)->proximo != NULL ){
+        int tamanho = 0;
+        Lista *l = *inicio;
+        while (l != NULL) {
+            tamanho++;
+            l = l->proximo;
+        }
+        int indice_escolhido = rand() % tamanho;
+        if(indice_escolhido != 0){
+            Lista *anterior = *inicio;
+            for (int i = 0; i < indice_escolhido - 1; i++) {
+                anterior = anterior->proximo;
+            }
 
+            Lista *escolhido = anterior->proximo;
+            anterior->proximo = escolhido->proximo; 
+
+            Msg m = escolhido->mensagem;
+            free(escolhido);
+            return m;
+        }
+    }
     Lista *escolhido = *inicio;
     *inicio = (*inicio)->proximo; 
 
@@ -206,11 +294,6 @@ void notificacao_promocao(Msg m){
     print_chamada_sistema(STDOUT_FILENO, buf);
 }
 
-void notificacao_retoma(Msg m) {
-    char buf[256];
-    sprintf(buf, "[>] RETOMA --- comando %d do utilizador %d retomou execução (Round Robin).\n", m.pid_runner, m.user_id);
-    print_chamada_sistema(STDOUT_FILENO, buf);
-}
 
 
 void notificacao_inicial_controller(int max_parallel, int policy){

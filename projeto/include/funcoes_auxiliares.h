@@ -10,28 +10,26 @@
 #define POLICY_FIFO 1  // first in first out
 #define POLICY_LIFO 2  // last in first out
 #define POLICY_PRIO 3  // prioridade de id (id menor tem prioridade)
-#define POLICY_RNDR 4  // round robin
+#define POLICY_RAND 4  // random
+#define POLICY_RNDR 5  // round robin
+
 
 // strings que são aceites no terminal
 #define STRING_FIFO "FIFO"
 #define STRING_LIFO "LIFO"
 #define STRING_PRIO "PRIO"
+#define STRING_RAND "RAND"
 #define STRING_RNDR "RNDR"
-
-#define QUANTUM 5 // para o Round Robin
 
 
 
 typedef struct msg {
-    int type;                           // Tipo de pedido (1 -> Submetido, 2-> Em Execução, 3-> Terminar controlador, 4 -> Notificacao comando executado, 5 -> comando metido para executar no Round Robin )
+    int type;                           // Tipo de pedido (1 -> Submetido, 2-> Em Execução, 3-> Terminar controlador, 4 -> Notificacao comando executado)
     int user_id;                        // Identificador do utilizador 
     pid_t pid_runner;                   // PID do runner
     char command[1024];                 // O comando e argumentos 
     struct timeval tempo_submissao;     // para medir a duracao do comando
     struct timeval tempo_inicio;        // para estatisticas finais
-    // struct timeval tempo_inicio_quantum;// tempo no inicio do quantum para o round robin             
-    // pid_t pid_filho;                    // pid do filho para o round robin
-    // int iniciado;                       // int (1 ou 0) para sbaer se o processo já foi iniciado para o round robin
 } Msg;
 
 typedef struct lista{
@@ -42,10 +40,11 @@ typedef struct lista{
 
 void enviar_ok_runner(pid_t pid_do_runner);
 void enviar_nao_runner(pid_t pid_do_runner);
-void adicionar_lista(Lista **inicio, Msg m, int policy);
+int *criar_lista_users_executando(int active_commands,Lista **executing_list,int policy);
+void adicionar_lista(Lista **inicio, Msg m, int policy,int *execucao, int n_exec);
 void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list);
 Msg remover_da_lista(Lista **inicio, pid_t pid);
-Msg extrair_proximo(Lista **inicio);
+Msg extrair_proximo(Lista **inicio, int policy);
 void escrever_log(struct timeval *fim, Msg m);
 
 
@@ -56,7 +55,6 @@ void notificao_terminou(Msg m);
 void notificacao_recusado(pid_t pid);
 void notificacao_shutdown(pid_t pid);
 void notificacao_promocao(Msg m);
-void notificacao_retoma(Msg m);
 void notificacao_inicial_controller(int max_parallel, int policy);
 
 
