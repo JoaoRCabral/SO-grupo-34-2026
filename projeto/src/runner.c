@@ -54,15 +54,15 @@ int main(int argc, char* argv[]) {
     close(fd_servidor);
 
 
-
+    // meti as msgs em ingles
     // Se for Shutdown (-s), o runner termina logo
     if (m.type == 3) {
-        print_chamada_sistema(STDOUT_FILENO,"[runner] enviada notificação de shutdown\n");
-        print_chamada_sistema(STDOUT_FILENO,"[runner] à espera do controlador dar shutdown...\n");
+        print_chamada_sistema(STDOUT_FILENO,"[runner] sent shutdown notification\n");
+        print_chamada_sistema(STDOUT_FILENO,"[runner] waiting for controller to shutdown...\n");
         int fd_res = open(pipe_name, O_RDONLY); // bloqueia aqui até o controller dar shutdown mesmo
         close(fd_res);
         unlink(pipe_name);
-        print_chamada_sistema(STDOUT_FILENO,"[runner] o shutdown foi concluído.\n");
+        print_chamada_sistema(STDOUT_FILENO,"[runner] controller exited.\n");
         return 0;
     }
 
@@ -71,7 +71,7 @@ int main(int argc, char* argv[]) {
 
     if (m.type == 1) { // Caso seja Execução
         char buf[128];
-        sprintf(buf, "[runner] comando %d submetido\n", m.pid_runner);
+        sprintf(buf, "[runner] command %d submitted\n", m.pid_runner);
         print_chamada_sistema(STDOUT_FILENO, buf);
         char ok;
         read(fd_res, &ok, 1); // Bloqueia aqui até receber o '1' ou '0' do controller
@@ -79,11 +79,11 @@ int main(int argc, char* argv[]) {
         unlink(pipe_name);
 
         if (ok == '0') {
-            sprintf(buf, "[runner] comando %d recusado: controlador vai dar shutdown.\n", m.pid_runner);
+            sprintf(buf, "[runner] command %d refused: controller is shutting down.\n", m.pid_runner);
             print_chamada_sistema(STDOUT_FILENO, buf);
             return 1;
         }
-        sprintf(buf, "[runner] a executar comando %d...\n", m.pid_runner);
+        sprintf(buf, "[runner] executing command %d...\n", m.pid_runner);
         print_chamada_sistema(STDOUT_FILENO, buf);
 
 
@@ -111,7 +111,7 @@ int main(int argc, char* argv[]) {
             int status;
             wait(&status); 
 
-            sprintf(buf, "[runner] comando %d concluído\n", m.pid_runner);
+            sprintf(buf, "[runner] command %d finished\n", m.pid_runner);
             print_chamada_sistema(STDOUT_FILENO, buf);
 
             // Notifica o controller

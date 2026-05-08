@@ -5,7 +5,6 @@
 #include <string.h> 
 #include "funcoes_auxiliares.h"
 
-
 double total_tat = 0;
 double total_response_time = 0;
 int total_completed_tasks = 0;
@@ -137,35 +136,71 @@ void adicionar_lista(Lista **inicio, Msg m, int policy,int *execucao, int n_exec
     }
 }
 
+//void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list) {
+//    char buffer[4096] = {0};
+//    char linha[256];
+//
+//    if (exec_list != NULL || sched_list != NULL){
+//
+//        strcat(buffer, "\n ┌──────────────────────────────────────────────────┐\n");
+//        strcat(buffer, " │            RELATÓRIO DE ESTADO                   │\n");
+//        strcat(buffer, " ├──────────────────────────────────────────────────┤\n");
+//
+//        strcat(buffer, " │ [EM EXECUÇÃO]                                    │\n");
+//        Lista *atual = exec_list;
+//        while (atual) {
+//            sprintf(linha, " │   # Utilizador: %-4d | Comando PID: %-10d   │\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
+//            strcat(buffer, linha);
+//            atual = atual->proximo;
+//        }
+//
+//        strcat(buffer, " ├──────────────────────────────────────────────────┤\n");
+//        strcat(buffer, " │ [EM ESPERA / FILA]                               │\n");
+//        if (sched_list == NULL) strcat(buffer, " │   (fila de espera vazia)                         │\n");
+//        atual = sched_list;
+//        while (atual) {
+//            sprintf(linha, " │   # Utilizador: %-4d | Comando PID: %-10d   │\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
+//            strcat(buffer, linha);
+//            atual = atual->proximo;
+//        }
+//
+//        strcat(buffer, " └──────────────────────────────────────────────────┘\n");
+//    }
+//
+//    char pipe_name[64];
+//    sprintf(pipe_name, "tmp/resposta_%d", pid_runner);
+//    int fd_res = open(pipe_name, O_WRONLY);
+//    if (fd_res != -1) {
+//        write(fd_res, buffer, strlen(buffer));
+//        close(fd_res);
+//    }
+//}
+
+
+// pus os comandos em execução e em espera exatamente como está no enunciado ,
+//  nao sei se é realmente necessario ou nao, qlqr coisa apaga se esta
+
 void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list) {
     char buffer[4096] = {0};
     char linha[256];
 
     if (exec_list != NULL || sched_list != NULL){
 
-        strcat(buffer, "\n ┌──────────────────────────────────────────────────┐\n");
-        strcat(buffer, " │            RELATÓRIO DE ESTADO                   │\n");
-        strcat(buffer, " ├──────────────────────────────────────────────────┤\n");
-
-        strcat(buffer, " │ [EM EXECUÇÃO]                                    │\n");
+        strcat(buffer, "Executing\n");
         Lista *atual = exec_list;
         while (atual) {
-            sprintf(linha, " │   # Utilizador: %-4d | Comando PID: %-10d   │\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
+            sprintf(linha, "user-id %d\ncommand-id %d\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
             strcat(buffer, linha);
             atual = atual->proximo;
         }
 
-        strcat(buffer, " ├──────────────────────────────────────────────────┤\n");
-        strcat(buffer, " │ [EM ESPERA / FILA]                               │\n");
-        if (sched_list == NULL) strcat(buffer, " │   (fila de espera vazia)                         │\n");
+        strcat(buffer, "Scheduled\n");
         atual = sched_list;
         while (atual) {
-            sprintf(linha, " │   # Utilizador: %-4d | Comando PID: %-10d   │\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
+            sprintf(linha, "user-id %d\ncommand-id %d\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
             strcat(buffer, linha);
             atual = atual->proximo;
         }
-
-        strcat(buffer, " └──────────────────────────────────────────────────┘\n");
     }
 
     char pipe_name[64];
@@ -176,6 +211,7 @@ void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list) {
         close(fd_res);
     }
 }
+
 
 Msg remover_da_lista(Lista **inicio, pid_t pid) {
     Lista *atual = *inicio;
@@ -420,25 +456,34 @@ void atualizar_estatisticas(Msg m, struct timeval tempo_fim) {
     total_completed_tasks++;
 }
 
+
 void relatorio_final() {
-    printf("\n ┌──────────────────────────────────────────────┐\n");
-    printf(" │        ESTATÍSTICAS DE DESEMPENHO            │\n");
-    printf(" ├──────────────────────────────────────────────┤\n");
+    char buffer[256]; // Buffer para formatar as linhas com variáveis
+    
+    //nao podemos usar printfs , de acordo com o faq
+
+    print_chamada_sistema(STDOUT_FILENO, "\n ┌──────────────────────────────────────────────┐\n");
+    print_chamada_sistema(STDOUT_FILENO,   " │        ESTATÍSTICAS DE DESEMPENHO            │\n");
+    print_chamada_sistema(STDOUT_FILENO,   " ├──────────────────────────────────────────────┤\n");
     
     if (total_completed_tasks > 0) {
         char linha[100];
         
         sprintf(linha, " Tarefas Concluídas: %d", total_completed_tasks);
-        printf(" │ %-44s  │\n", linha);
+        sprintf(buffer, " │ %-44s │\n", linha);
+        print_chamada_sistema(STDOUT_FILENO, buffer);
         
         sprintf(linha, " Avg Turnaround Time: %.3f s", total_tat / total_completed_tasks);
-        printf(" │ %-44s │\n", linha);
+        sprintf(buffer, " │ %-44s │\n", linha);
+        print_chamada_sistema(STDOUT_FILENO, buffer);
         
         sprintf(linha, " Avg Response Time:   %.3f s", total_response_time / total_completed_tasks);
-        printf(" │ %-44s │\n", linha);
+        sprintf(buffer, " │ %-44s │\n", linha);
+        print_chamada_sistema(STDOUT_FILENO, buffer);
     } else {
-        printf(" │ %-44s │\n", " Nenhuma tarefa foi concluída.");
+        sprintf(buffer, " │ %-44s │\n", " Nenhuma tarefa foi concluída.");
+        print_chamada_sistema(STDOUT_FILENO, buffer);
     }
     
-    printf(" └──────────────────────────────────────────────┘\n\n");
+    print_chamada_sistema(STDOUT_FILENO, " └──────────────────────────────────────────────┘\n\n");
 }
