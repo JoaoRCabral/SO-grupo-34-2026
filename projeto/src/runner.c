@@ -131,19 +131,29 @@ int main(int argc, char* argv[]) {
 
     }
 
+
+    // troquei pra um while para garantir que ele consome toda a informação que o controlador enviar até o pipe ser fechado.
     else if (m.type == 2) { // Caso seja Consulta (-c)
-        char buffer[4096]; 
-        ssize_t bytes_read = read(fd_res, buffer, sizeof(buffer) - 1);
+        char buffer[1024]; 
+        ssize_t bytes_read;
+        int leu_algo = 0;
         
-        if (bytes_read > 0) {
+        while ((bytes_read = read(fd_res, buffer, sizeof(buffer) - 1)) > 0) {
             buffer[bytes_read] = '\0'; 
-            print_chamada_sistema(STDOUT_FILENO,buffer);
-        } else {
-            print_chamada_sistema(STDERR_FILENO,"[!] Nenhum comando em execução ou em espera.\n");
+            print_chamada_sistema(STDOUT_FILENO, buffer);
+            leu_algo = 1;
+        }
+        
+        if (!leu_algo) {
+            print_chamada_sistema(STDERR_FILENO, "[!] Nenhum comando em execução ou em espera.\n");
         }
         
         close(fd_res);
     }
+
+
+
+
 
     unlink(pipe_name);
     return 0;

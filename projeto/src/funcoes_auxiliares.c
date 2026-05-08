@@ -180,38 +180,41 @@ void adicionar_lista(Lista **inicio, Msg m, int policy,int *execucao, int n_exec
 // pus os comandos em execução e em espera exatamente como está no enunciado ,
 //  nao sei se é realmente necessario ou nao, qlqr coisa apaga se esta
 
+//corrigi o bug do buffer overflow, caso o buffer q tinha aq ultrapasse os 4096 
 void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list) {
-    char buffer[4096] = {0};
-    char linha[256];
-
-    if (exec_list != NULL || sched_list != NULL){
-
-        strcat(buffer, "Executing\n");
-        Lista *atual = exec_list;
-        while (atual) {
-            sprintf(linha, "user-id %d\ncommand-id %d\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
-            strcat(buffer, linha);
-            atual = atual->proximo;
-        }
-
-        strcat(buffer, "Scheduled\n");
-        atual = sched_list;
-        while (atual) {
-            sprintf(linha, "user-id %d\ncommand-id %d\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
-            strcat(buffer, linha);
-            atual = atual->proximo;
-        }
-    }
-
     char pipe_name[64];
     sprintf(pipe_name, "tmp/resposta_%d", pid_runner);
+    
     int fd_res = open(pipe_name, O_WRONLY);
-    if (fd_res != -1) {
-        write(fd_res, buffer, strlen(buffer));
-        close(fd_res);
-    }
-}
+    if (fd_res == -1) return;
 
+    if (exec_list != NULL || sched_list != NULL) {
+        char linha[256];
+        int len;
+
+        len = sprintf(linha, "Executing\n");
+        write(fd_res, linha, len);
+        
+        Lista *atual = exec_list;
+        while (atual) {
+            len = sprintf(linha, "user-id %d\ncommand-id %d\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
+            write(fd_res, linha, len);
+            atual = atual->proximo;
+        }
+
+        len = sprintf(linha, "Scheduled\n");
+        write(fd_res, linha, len);
+        
+        atual = sched_list;
+        while (atual) {
+            len = sprintf(linha, "user-id %d\ncommand-id %d\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
+            write(fd_res, linha, len);
+            atual = atual->proximo;
+        }
+    }
+    
+    close(fd_res);
+}
 
 Msg remover_da_lista(Lista **inicio, pid_t pid) {
     Lista *atual = *inicio;
@@ -237,6 +240,9 @@ Msg remover_da_lista(Lista **inicio, pid_t pid) {
 
     return msg_encontrada;
 }
+
+
+
 
 Msg extrair_proximo(Lista **inicio, int policy) {
     if(policy == POLICY_RAND && (*inicio)->proximo != NULL ){
