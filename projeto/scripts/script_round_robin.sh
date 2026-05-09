@@ -1,4 +1,4 @@
-POLITICA=RNDR
+POLITICA=PRIO
 PARALELISMO=1
 
 rm -f log.txt
@@ -32,6 +32,7 @@ sleep 0.1
 ./runner -e 4 "echo olá" &
 sleep 0.1
 
+./runner -c &
 
 ./runner -s
 

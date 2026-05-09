@@ -136,51 +136,6 @@ void adicionar_lista(Lista **inicio, Msg m, int policy,int *execucao, int n_exec
     }
 }
 
-//void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list) {
-//    char buffer[4096] = {0};
-//    char linha[256];
-//
-//    if (exec_list != NULL || sched_list != NULL){
-//
-//        strcat(buffer, "\n ┌──────────────────────────────────────────────────┐\n");
-//        strcat(buffer, " │            RELATÓRIO DE ESTADO                   │\n");
-//        strcat(buffer, " ├──────────────────────────────────────────────────┤\n");
-//
-//        strcat(buffer, " │ [EM EXECUÇÃO]                                    │\n");
-//        Lista *atual = exec_list;
-//        while (atual) {
-//            sprintf(linha, " │   # Utilizador: %-4d | Comando PID: %-10d   │\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
-//            strcat(buffer, linha);
-//            atual = atual->proximo;
-//        }
-//
-//        strcat(buffer, " ├──────────────────────────────────────────────────┤\n");
-//        strcat(buffer, " │ [EM ESPERA / FILA]                               │\n");
-//        if (sched_list == NULL) strcat(buffer, " │   (fila de espera vazia)                         │\n");
-//        atual = sched_list;
-//        while (atual) {
-//            sprintf(linha, " │   # Utilizador: %-4d | Comando PID: %-10d   │\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
-//            strcat(buffer, linha);
-//            atual = atual->proximo;
-//        }
-//
-//        strcat(buffer, " └──────────────────────────────────────────────────┘\n");
-//    }
-//
-//    char pipe_name[64];
-//    sprintf(pipe_name, "tmp/resposta_%d", pid_runner);
-//    int fd_res = open(pipe_name, O_WRONLY);
-//    if (fd_res != -1) {
-//        write(fd_res, buffer, strlen(buffer));
-//        close(fd_res);
-//    }
-//}
-
-
-// pus os comandos em execução e em espera exatamente como está no enunciado ,
-//  nao sei se é realmente necessario ou nao, qlqr coisa apaga se esta
-
-//corrigi o bug do buffer overflow, caso o buffer q tinha aq ultrapasse os 4096 
 void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list) {
     char pipe_name[64];
     sprintf(pipe_name, "tmp/resposta_%d", pid_runner);
@@ -192,27 +147,38 @@ void listar_estado(pid_t pid_runner, Lista *exec_list, Lista *sched_list) {
         char linha[256];
         int len;
 
-        len = sprintf(linha, "Executing\n");
+        len = sprintf(linha, "\n ┌──────────────────────────────────────────────────┐\n");
+        write(fd_res, linha, len);
+        len = sprintf(linha, " │            RELATÓRIO DE ESTADO                   │\n");
+        write(fd_res, linha, len);
+        len = sprintf(linha, " ├──────────────────────────────────────────────────┤\n");
+        write(fd_res, linha, len);
+
+        len = sprintf(linha, " │ [EM EXECUÇÃO]                                    │\n");
         write(fd_res, linha, len);
         
         Lista *atual = exec_list;
         while (atual) {
-            len = sprintf(linha, "user-id %d\ncommand-id %d\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
+            len = sprintf(linha, " │   # Utilizador: %-4d | Comando PID: %-10d   │\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
             write(fd_res, linha, len);
             atual = atual->proximo;
         }
 
-        len = sprintf(linha, "Scheduled\n");
+        len = sprintf(linha, " ├──────────────────────────────────────────────────┤\n");
+        write(fd_res, linha, len);
+
+        len = sprintf(linha, " │ [EM ESPERA / FILA]                               │\n");
         write(fd_res, linha, len);
         
         atual = sched_list;
         while (atual) {
-            len = sprintf(linha, "user-id %d\ncommand-id %d\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
+            len = sprintf(linha, " │   # Utilizador: %-4d | Comando PID: %-10d   │\n", atual->mensagem.user_id, atual->mensagem.pid_runner);
             write(fd_res, linha, len);
             atual = atual->proximo;
         }
+        len = sprintf(linha, " └──────────────────────────────────────────────────┘\n");
+        write(fd_res, linha, len);
     }
-    
     close(fd_res);
 }
 
@@ -476,7 +442,7 @@ void relatorio_final() {
         char linha[100];
         
         sprintf(linha, " Tarefas Concluídas: %d", total_completed_tasks);
-        sprintf(buffer, " │ %-44s │\n", linha);
+        sprintf(buffer, " │ %-44s  │\n", linha);
         print_chamada_sistema(STDOUT_FILENO, buffer);
         
         sprintf(linha, " Avg Turnaround Time: %.3f s", total_tat / total_completed_tasks);

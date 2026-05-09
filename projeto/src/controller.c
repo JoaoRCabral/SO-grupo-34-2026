@@ -16,7 +16,7 @@ Lista *shutdown_list = NULL; // para as pessoas que pedirem shutdown
 int main(int argc, char* argv[]) {
 
     if (argc < 3) {
-        print_chamada_sistema(STDERR_FILENO,"Argumentos a menos! -> $ ./controller <comandos-em-paralelo> <política-de-escalonamento>\nPolíticas aceites:\nFIFO -> first in first out\nLIFO -> last in first out\nPRIO -> prioridade de id ( menor id tem maior prioridade)\nRAND -> random\nRNDR -> Round Robin ");
+        print_chamada_sistema(STDERR_FILENO,"Argumentos a menos! -> $ ./controller <comandos-em-paralelo> <política-de-escalonamento>\nPolíticas aceites:\nFIFO -> first in first out\nLIFO -> last in first out\nPRIO -> prioridade de id ( menor id tem maior prioridade)\nRAND -> random\nRNDR -> Round Robin\n ");
         return 1;
     }
 
